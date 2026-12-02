@@ -75,6 +75,7 @@ function EditModal({ entry, onClose, onSave, clockInEditable = false }: { entry:
   async function handleSave() {
     if (!clockOut) { setError('Clock-out time is required.'); return }
     if (clockInEditable && !clockIn) { setError('Clock-in time is required.'); return }
+    if (!note.trim()) { setError('Reason for edit is required.'); return }
     setSaving(true)
     const res = await fetch('/api/time', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -227,11 +228,12 @@ function OtModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: (r: OtR
   }, [maxOtHours]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function submit() {
+    if (!reason.trim()) { setError('Reason is required for OT requests.'); return }
     setSaving(true); setError('')
     const res = await fetch('/api/ot', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ date, ot_hours: parseFloat(hours), reason: reason || null }),
+      body: JSON.stringify({ date, ot_hours: parseFloat(hours), reason }),
     })
     const data = await res.json()
     if (!res.ok) { setError(data.error ?? 'Failed to submit.'); setSaving(false); return }

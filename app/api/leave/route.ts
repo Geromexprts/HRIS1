@@ -39,6 +39,9 @@ export async function POST(req: NextRequest) {
   if (!start_date) {
     return NextResponse.json({ error: 'Start date is required.' }, { status: 400 })
   }
+  if (!reason || !reason.trim()) {
+    return NextResponse.json({ error: 'Reason is required for leave requests.' }, { status: 400 })
+  }
 
   // Validate half-day constraint
   if (is_half_day && start_date !== end_date) {
@@ -121,8 +124,8 @@ export async function POST(req: NextRequest) {
       supabaseAdmin.from('notifications').insert({
         employee_id: employee.approver_id,
         title: 'New Leave Request',
-        body: `${employee.name} submitted a ${days_requested}-day leave request (${start_date}${effectiveEndDate !== start_date ? ` – ${effectiveEndDate}` : ''}).`,
-        link: '/dashboard/approvals',
+        body: `${employee.name} submitted a ${days_requested}-day leave request (${start_date}${effectiveEndDate !== start_date ? ` – ${effectiveEndDate}` : ''}). Reason: ${reason}`,
+        link: '/dashboard/admin/approvals',
       }),
       approver?.work_email
         ? sendLeaveSubmittedEmail({

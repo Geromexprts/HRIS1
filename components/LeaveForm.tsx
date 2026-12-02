@@ -116,6 +116,7 @@ export function LeaveForm({ initialRequests, ptoBalance }: {
     if (isHalf && !singleDate) { setError('Please select a date.'); return }
     if (!isHalf && (!startDate || !endDate)) { setError('Please select start and end dates.'); return }
     if (!isHalf && days === 0) { setError('No business days in the selected range.'); return }
+    if (!reason.trim()) { setError('Reason is required for leave requests.'); return }
 
     setSaving(true)
 

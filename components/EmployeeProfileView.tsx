@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { leaveTypeLabel } from '@/lib/countries'
+import { holidayMap } from '@/lib/holidays'
 
 const LA_TZ = 'America/Los_Angeles'
 const STANDARD_MONTHLY_HOURS = 173.33
@@ -90,7 +91,7 @@ function genDays(from: string, to: string): string[] {
   return days
 }
 
-type DayTag = 'worked' | 'off' | 'paid_leave' | 'unpaid_leave' | 'missing'
+type DayTag = 'worked' | 'off' | 'paid_leave' | 'unpaid_leave' | 'missing' | 'holiday' | 'missing_clock_out' | 'missing_clock_in'
 type TagOverride = { id: string; date: string; tag: string }
 
 const DAY_ABBR: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 }
@@ -114,14 +115,20 @@ function parseScheduleDays(schedule: string | null): Set<number> {
 
 function computeDayTag(
   date: string,
-  hasEntry: boolean,
+  entry: TimeEntry | null,
   scheduleDays: Set<number>,
   leaves: { start_date: string; end_date: string; leave_type: string | null; status: string }[],
   overrides: TagOverride[],
+  isHolidayForEmployee = false,
 ): DayTag {
   const override = overrides.find(o => o.date === date)
   if (override) return override.tag as DayTag
-  if (hasEntry) return 'worked'
+  if (entry) {
+    if (!entry.clock_in) return 'missing_clock_in'
+    if (!entry.clock_out) return 'missing_clock_out'
+    return 'worked'
+  }
+  if (isHolidayForEmployee) return 'holiday'
   const [y, m, d] = date.split('-').map(Number)
   const dow = new Date(y, m - 1, d).getDay()
   const leave = leaves.find(lr => lr.status === 'approved' && lr.start_date <= date && lr.end_date >= date)
@@ -132,9 +139,11 @@ function computeDayTag(
 
 const TAG_LABEL: Record<DayTag, string> = {
   worked: 'Worked', off: 'Off', paid_leave: 'Paid Leave', unpaid_leave: 'Unpaid Leave', missing: 'Missing',
+  holiday: 'Holiday', missing_clock_out: 'Missing Clock Out', missing_clock_in: 'Missing Clock In',
 }
 const TAG_COLOR: Record<DayTag, string> = {
   worked: 'var(--green)', off: 'var(--text-muted)', paid_leave: 'var(--amber)', unpaid_leave: '#f97316', missing: 'var(--red)',
+  holiday: '#6366f1', missing_clock_out: '#f97316', missing_clock_in: '#f97316',
 }
 
 function utcToLAInput(iso: string): string {
@@ -241,6 +250,8 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
   const [addError, setAddError] = useState('')
   const [tagOverrides, setTagOverrides] = useState<TagOverride[]>([])
   const [savingTag, setSavingTag] = useState<string | null>(null)
+  const [deletingEntryId, setDeletingEntryId] = useState<string | null>(null)
+  const [deleteEntryError, setDeleteEntryError] = useState('')
   const [savingLeaveType, setSavingLeaveType] = useState<string | null>(null)
   const [tagFilter, setTagFilter] = useState<string>('')
 
@@ -385,6 +396,26 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
     setSavingLeaveType(null)
   }
 
+  async function deleteEntry(entryId: string) {
+    setDeletingEntryId(entryId)
+    setDeleteEntryError('')
+    try {
+      const res = await fetch('/api/admin/time', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entryId }),
+      })
+      if (!res.ok) {
+        const d = await res.json()
+        setDeleteEntryError(d.error ?? 'Delete failed')
+      } else {
+        setEntries(prev => prev.filter(e => e.id !== entryId))
+        setEditingEntry(null)
+      }
+    } catch { setDeleteEntryError('Network error') }
+    setDeletingEntryId(null)
+  }
+
   async function fetchPeriod(from: string, to: string) {
     if (!from || !to) return
     setPeriodLoading(true)
@@ -485,12 +516,22 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
     setEditSaving(false)
   }
 
-  const totalHours = entries.reduce((s, e) => s + (e.total_hours ?? 0), 0)
+  const isHourly = emp.employment_type === 'hourly'
+  const totalHours = (() => {
+    if (isHourly) return entries.reduce((s, e) => s + (e.total_hours ?? 0), 0)
+    const approvedOtByDate: Record<string, number> = {}
+    for (const r of otRequests) {
+      if (r.status === 'approved') approvedOtByDate[r.date] = (approvedOtByDate[r.date] ?? 0) + r.ot_hours
+    }
+    return entries.reduce((s, e) => {
+      const capped = Math.min(e.total_hours ?? 0, 8)
+      return s + capped + (approvedOtByDate[e.date] ?? 0)
+    }, 0)
+  })()
   const otHours = viewApprovedOtHours
   const regularHours = totalHours - otHours
   const daysPresent = entries.filter(e => e.clock_in).length
   const dailyRate = emp.monthly_salary ? (emp.monthly_salary / STANDARD_MONTHLY_HOURS) * 8 : null
-  const isHourly = emp.employment_type === 'hourly'
   const effectiveHourlyRate = emp.hourly_rate ?? (emp.monthly_salary ? emp.monthly_salary / STANDARD_MONTHLY_HOURS : null)
   const hourlyRate = effectiveHourlyRate
   const netPay = isHourly && emp.hourly_rate
@@ -971,6 +1012,9 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
                       <option value="">All</option>
                       <option value="worked">Worked</option>
                       <option value="missing">Missing</option>
+                      <option value="missing_clock_out">Missing Clock Out</option>
+                      <option value="missing_clock_in">Missing Clock In</option>
+                      <option value="holiday">Holiday</option>
                       <option value="paid_leave">Paid Leave</option>
                       <option value="unpaid_leave">Unpaid Leave</option>
                       <option value="off">Off</option>
@@ -986,15 +1030,21 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
                     <tr><td colSpan={10} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '32px 16px' }}>No days in this period.</td></tr>
                   )
                   const scheduleDays = parseScheduleDays(emp.shift_schedule)
+                  const hMapYears = new Set(allDays.map(d => parseInt(d.split('-')[0])))
+                  const hMap: Record<string, string> = {}
+                  for (const y of hMapYears) Object.assign(hMap, holidayMap(y))
                   const filteredDays = tagFilter
-                    ? allDays.filter(date => computeDayTag(date, !!entries.find(e => e.date === date), scheduleDays, leaveRequests, tagOverrides) === tagFilter)
+                    ? allDays.filter(date => {
+                        const e = entries.find(en => en.date === date) ?? null
+                        return computeDayTag(date, e, scheduleDays, leaveRequests, tagOverrides, !isHourly && !!hMap[date]) === tagFilter
+                      })
                     : allDays
                   if (filteredDays.length === 0) return (
                     <tr><td colSpan={10} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '32px 16px' }}>No entries match this filter.</td></tr>
                   )
                   return filteredDays.map(date => {
-                    const entry = entries.find(e => e.date === date)
-                    const tag = computeDayTag(date, !!entry, scheduleDays, leaveRequests, tagOverrides)
+                    const entry = entries.find(e => e.date === date) ?? null
+                    const tag = computeDayTag(date, entry, scheduleDays, leaveRequests, tagOverrides, !isHourly && !!hMap[date])
                     const leave = leaveRequests.find(r => r.status === 'approved' && r.start_date <= date && r.end_date >= date)
                     const otReq = otRequests.find(r => r.date === date)
                     const approvedOtForDate = otReq?.status === 'approved' ? (otReq.ot_hours ?? 0) : 0
@@ -1011,24 +1061,22 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
                             <span style={{ fontSize: 11, fontWeight: 600, color: '#fff', background: TAG_COLOR[tag], borderRadius: 4, padding: '2px 7px', whiteSpace: 'nowrap' }}>
                               {TAG_LABEL[tag]}
                             </span>
-                            {tag !== 'worked' && (
-                              <select
-                                value=""
-                                disabled={savingTag === date}
-                                onChange={async ev => {
-                                  const val = ev.target.value
-                                  if (!val) return
-                                  await saveTagOverride(date, val === 'remove' ? null : val)
-                                }}
-                                style={{ fontSize: 11, border: '1px solid var(--border)', borderRadius: 4, padding: '2px 4px', background: 'var(--surface)', color: 'var(--accent)', cursor: 'pointer' }}
-                              >
-                                <option value="">change…</option>
-                                {(['off', 'paid_leave', 'unpaid_leave', 'missing'] as const).map(t => (
-                                  <option key={t} value={t}>{TAG_LABEL[t]}</option>
-                                ))}
-                                {tagOverrides.some(o => o.date === date) && <option value="remove">↩ Remove override</option>}
-                              </select>
-                            )}
+                            <select
+                              value=""
+                              disabled={savingTag === date}
+                              onChange={async ev => {
+                                const val = ev.target.value
+                                if (!val) return
+                                await saveTagOverride(date, val === 'remove' ? null : val)
+                              }}
+                              style={{ fontSize: 11, border: '1px solid var(--border)', borderRadius: 4, padding: '2px 4px', background: 'var(--surface)', color: 'var(--accent)', cursor: 'pointer' }}
+                            >
+                              <option value="">change…</option>
+                              {(['worked', 'holiday', 'off', 'paid_leave', 'unpaid_leave', 'missing'] as const).filter(t => t !== tag).map(t => (
+                                <option key={t} value={t}>{TAG_LABEL[t]}</option>
+                              ))}
+                              {tagOverrides.some(o => o.date === date) && <option value="remove">↩ Remove override</option>}
+                            </select>
                             {(tag === 'paid_leave' || tag === 'unpaid_leave') && leave && (
                               <select
                                 value={leave.leave_type ?? 'pto'}
@@ -1083,7 +1131,7 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
                         <td>
                           {entry && (
                             <button
-                              onClick={() => openEdit(entry)}
+                              onClick={() => openEdit(entry!)}
                               style={{ fontSize: 11, padding: '3px 8px', borderRadius: 5, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--accent)', cursor: 'pointer', fontWeight: 600 }}
                             >Edit</button>
                           )}
@@ -1438,7 +1486,20 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
               </label>
             </div>
             {editError && <p style={{ fontSize: 12, color: 'var(--red)', margin: 0 }}>{editError}</p>}
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            {deleteEntryError && <p style={{ fontSize: 12, color: 'var(--red)', margin: 0 }}>{deleteEntryError}</p>}
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                onClick={() => {
+                  if (!editingEntry) return
+                  if (!confirm(`Delete the time entry for ${fmtDate(editingEntry.date)}? This cannot be undone.`)) return
+                  deleteEntry(editingEntry.id)
+                }}
+                disabled={!editingEntry || deletingEntryId === editingEntry?.id}
+                style={{ fontSize: 13, padding: '7px 14px', borderRadius: 7, border: '1px solid var(--red)', background: 'transparent', color: 'var(--red)', cursor: 'pointer', fontWeight: 500 }}
+              >
+                {deletingEntryId === editingEntry?.id ? 'Deleting…' : 'Delete'}
+              </button>
+              <div style={{ flex: 1 }} />
               <button onClick={() => setEditingEntry(null)} style={{ fontSize: 13, padding: '7px 16px', borderRadius: 7, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-primary)', cursor: 'pointer' }}>
                 Cancel
               </button>

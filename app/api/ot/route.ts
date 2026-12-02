@@ -37,6 +37,9 @@ export async function POST(req: Request) {
   if (!date || !rawHours) {
     return NextResponse.json({ error: 'date and ot_hours are required' }, { status: 400 })
   }
+  if (!reason || !reason.trim()) {
+    return NextResponse.json({ error: 'Reason is required for OT requests.' }, { status: 400 })
+  }
 
   const ot_hours = Math.round(parseFloat(rawHours) * 100) / 100
   if (ot_hours <= 0 || ot_hours > 10) {
@@ -133,7 +136,7 @@ export async function POST(req: Request) {
       admins.map(a => ({
         employee_id: a.id,
         title: 'OT Request Submitted',
-        body: `${empRow?.name ?? session.user.email} submitted ${ot_hours}h OT for ${date}.`,
+        body: `${empRow?.name ?? session.user.email} submitted ${ot_hours}h OT for ${date}. Reason: ${reason}`,
         link: '/dashboard/admin/approvals',
       }))
     )

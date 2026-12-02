@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
           employee_id: a.id,
           title: 'Past Time Entry Added',
           body: `${empName?.name ?? session.user.email} added a time entry for ${pastDate}.`,
-          link: `/dashboard/admin/employees/${employeeId}`,
+          link: `/dashboard/admin/employees/${employeeId}?tab=time`,
         }))
       )
     }
@@ -158,6 +158,10 @@ export async function PUT(req: NextRequest) {
 
   const { entryId, clock_in, clock_out, edit_note } = await req.json()
 
+  if (!edit_note || !edit_note.trim()) {
+    return NextResponse.json({ error: 'Reason for edit is required.' }, { status: 400 })
+  }
+
   // Fetch the existing entry and verify ownership
   const { data: existing, error: fetchError } = await supabaseAdmin
     .from('time_entries')
@@ -235,8 +239,8 @@ export async function PUT(req: NextRequest) {
         admins.map(a => ({
           employee_id: a.id,
           title: 'Past Time Entry Edited',
-          body: `${empRow?.name ?? session.user.email} edited their time entry for ${existing.date}.`,
-          link: `/dashboard/admin/employees/${session.user.id}`,
+          body: `${empRow?.name ?? session.user.email} edited their time entry for ${existing.date}. Note: ${edit_note}`,
+          link: `/dashboard/admin/employees/${session.user.id}?tab=time`,
         }))
       )
     }
