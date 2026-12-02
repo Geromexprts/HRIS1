@@ -544,7 +544,23 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
   })()
   const otHours = viewApprovedOtHours
   const regularHours = totalHours - otHours
-  const daysPresent = entries.filter(e => e.clock_in).length
+  const daysPresent = (() => {
+    const worked = entries.filter(e => e.clock_in).length
+    if (isHourly) return worked
+    // Count company holidays with no entry as present days (they're paid)
+    const entryDates = new Set(entries.map(e => e.date))
+    const scheduleDays = parseScheduleDays(emp.shift_schedule)
+    const allDays = genDays(viewPeriodStart, viewPeriodEnd)
+    const hMapYears = new Set(allDays.map(d => parseInt(d.split('-')[0])))
+    const hMap: Record<string, string> = {}
+    for (const y of hMapYears) Object.assign(hMap, companyHolidayMap(y))
+    const holidayDays = allDays.filter(date => {
+      if (entryDates.has(date) || !hMap[date]) return false
+      const [dy, dm, dd] = date.split('-').map(Number)
+      return scheduleDays.has(new Date(dy, dm - 1, dd).getDay())
+    }).length
+    return worked + holidayDays
+  })()
   const dailyRate = emp.monthly_salary ? (emp.monthly_salary / STANDARD_MONTHLY_HOURS) * 8 : null
   const effectiveHourlyRate = emp.hourly_rate ?? (emp.monthly_salary ? emp.monthly_salary / STANDARD_MONTHLY_HOURS : null)
   const hourlyRate = effectiveHourlyRate
