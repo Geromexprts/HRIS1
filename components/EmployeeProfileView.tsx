@@ -523,10 +523,24 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
     for (const r of otRequests) {
       if (r.status === 'approved') approvedOtByDate[r.date] = (approvedOtByDate[r.date] ?? 0) + r.ot_hours
     }
-    return entries.reduce((s, e) => {
+    let sum = entries.reduce((s, e) => {
       const capped = Math.min(e.total_hours ?? 0, 8)
       return s + capped + (approvedOtByDate[e.date] ?? 0)
     }, 0)
+    // Holiday days with no entry count as 8h for salaried employees
+    const scheduleDays = parseScheduleDays(emp.shift_schedule)
+    const entryDates = new Set(entries.map(e => e.date))
+    const allDays = genDays(viewPeriodStart, viewPeriodEnd)
+    const hMapYears = new Set(allDays.map(d => parseInt(d.split('-')[0])))
+    const hMap: Record<string, string> = {}
+    for (const y of hMapYears) Object.assign(hMap, companyHolidayMap(y))
+    for (const date of allDays) {
+      if (!entryDates.has(date) && hMap[date]) {
+        const [dy, dm, dd] = date.split('-').map(Number)
+        if (scheduleDays.has(new Date(dy, dm - 1, dd).getDay())) sum += 8
+      }
+    }
+    return sum
   })()
   const otHours = viewApprovedOtHours
   const regularHours = totalHours - otHours
