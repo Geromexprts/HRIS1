@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { leaveTypeLabel } from '@/lib/countries'
-import { holidayMap } from '@/lib/holidays'
+import { companyHolidayMap } from '@/lib/holidays'
 
 const LA_TZ = 'America/Los_Angeles'
 const STANDARD_MONTHLY_HOURS = 173.33
@@ -1032,7 +1032,7 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
                   const scheduleDays = parseScheduleDays(emp.shift_schedule)
                   const hMapYears = new Set(allDays.map(d => parseInt(d.split('-')[0])))
                   const hMap: Record<string, string> = {}
-                  for (const y of hMapYears) Object.assign(hMap, holidayMap(y))
+                  for (const y of hMapYears) Object.assign(hMap, companyHolidayMap(y))
                   const filteredDays = tagFilter
                     ? allDays.filter(date => {
                         const e = entries.find(en => en.date === date) ?? null

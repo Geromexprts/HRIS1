@@ -2,7 +2,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { supabaseAdmin } from '@/lib/supabase'
 import { NextResponse } from 'next/server'
-import { holidayMap } from '@/lib/holidays'
+import { companyHolidayMap } from '@/lib/holidays'
 
 const LA_TZ = 'America/Los_Angeles'
 
@@ -92,7 +92,7 @@ export async function POST(req: Request) {
   const [dy, dm] = date.split('-').map(Number)
   const dow = new Date(dy, dm - 1, parseInt(date.split('-')[2])).getDay()
   const isWeekend = dow === 0 || dow === 6
-  const isHoliday = !!holidayMap(dy)[date]
+  const isHoliday = !!companyHolidayMap(dy)[date]
   const excess = (isWeekend || isHoliday) ? entry.total_hours : entry.total_hours - 8
   const maxOt = Math.floor(excess * 2) / 2
 

@@ -41,3 +41,17 @@ export function usFederalHolidays(year: number): Holiday[] {
 export function holidayMap(year: number): Record<string, string> {
   return Object.fromEntries(usFederalHolidays(year).map(h => [h.date, h.name]))
 }
+
+// Company-recognized paid holidays (6 days per contractor agreement)
+const COMPANY_HOLIDAY_NAMES = new Set([
+  "New Year's Day", 'Memorial Day', 'Independence Day',
+  'Labor Day', 'Thanksgiving Day', 'Christmas Day',
+])
+
+export function companyHolidays(year: number): Holiday[] {
+  return usFederalHolidays(year).filter(h => COMPANY_HOLIDAY_NAMES.has(h.name))
+}
+
+export function companyHolidayMap(year: number): Record<string, string> {
+  return Object.fromEntries(companyHolidays(year).map(h => [h.date, h.name]))
+}
