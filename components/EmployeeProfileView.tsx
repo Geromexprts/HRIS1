@@ -91,7 +91,7 @@ function genDays(from: string, to: string): string[] {
   return days
 }
 
-type DayTag = 'worked' | 'off' | 'paid_leave' | 'unpaid_leave' | 'missing' | 'holiday' | 'missing_clock_out' | 'missing_clock_in'
+type DayTag = 'worked' | 'off' | 'paid_leave' | 'unpaid_leave' | 'missing' | 'holiday' | 'missing_clock_out' | 'missing_clock_in' | 'undertime'
 type TagOverride = { id: string; date: string; tag: string }
 
 const DAY_ABBR: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 }
@@ -126,6 +126,7 @@ function computeDayTag(
   if (entry) {
     if (!entry.clock_in) return 'missing_clock_in'
     if (!entry.clock_out) return 'missing_clock_out'
+    if ((entry.total_hours ?? 0) < 8) return 'undertime'
     return 'worked'
   }
   if (isHolidayForEmployee) return 'holiday'
@@ -140,10 +141,12 @@ function computeDayTag(
 const TAG_LABEL: Record<DayTag, string> = {
   worked: 'Worked', off: 'Off', paid_leave: 'Paid Leave', unpaid_leave: 'Unpaid Leave', missing: 'Missing',
   holiday: 'Holiday', missing_clock_out: 'Missing Clock Out', missing_clock_in: 'Missing Clock In',
+  undertime: 'Undertime',
 }
 const TAG_COLOR: Record<DayTag, string> = {
   worked: 'var(--green)', off: 'var(--text-muted)', paid_leave: 'var(--amber)', unpaid_leave: '#f97316', missing: 'var(--red)',
   holiday: '#6366f1', missing_clock_out: '#f97316', missing_clock_in: '#f97316',
+  undertime: '#eab308',
 }
 
 function utcToLAInput(iso: string): string {
@@ -1042,6 +1045,7 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
                       <option value="">All</option>
                       <option value="worked">Worked</option>
                       <option value="missing">Missing</option>
+                      <option value="undertime">Undertime</option>
                       <option value="missing_clock_out">Missing Clock Out</option>
                       <option value="missing_clock_in">Missing Clock In</option>
                       <option value="holiday">Holiday</option>
@@ -1102,7 +1106,7 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
                               style={{ fontSize: 11, border: '1px solid var(--border)', borderRadius: 4, padding: '2px 4px', background: 'var(--surface)', color: 'var(--accent)', cursor: 'pointer' }}
                             >
                               <option value="">change…</option>
-                              {(['worked', 'holiday', 'off', 'paid_leave', 'unpaid_leave', 'missing'] as const).filter(t => t !== tag).map(t => (
+                              {(['worked', 'undertime', 'holiday', 'off', 'paid_leave', 'unpaid_leave', 'missing'] as const).filter(t => t !== tag).map(t => (
                                 <option key={t} value={t}>{TAG_LABEL[t]}</option>
                               ))}
                               {tagOverrides.some(o => o.date === date) && <option value="remove">↩ Remove override</option>}
