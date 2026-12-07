@@ -530,7 +530,8 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
       const capped = Math.min(e.total_hours ?? 0, 8)
       return s + capped + (approvedOtByDate[e.date] ?? 0)
     }, 0)
-    // Holiday days with no entry count as 8h for salaried employees
+    // Holiday days with no entry count as 8h for salaried employees (only past/today holidays)
+    const todayLA = new Intl.DateTimeFormat('en-CA', { timeZone: LA_TZ }).format(new Date())
     const scheduleDays = parseScheduleDays(emp.shift_schedule)
     const entryDates = new Set(entries.map(e => e.date))
     const allDays = genDays(viewPeriodStart, viewPeriodEnd)
@@ -538,6 +539,7 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
     const hMap: Record<string, string> = {}
     for (const y of hMapYears) Object.assign(hMap, companyHolidayMap(y))
     for (const date of allDays) {
+      if (date > todayLA) continue
       if (!entryDates.has(date) && hMap[date]) {
         const [dy, dm, dd] = date.split('-').map(Number)
         if (scheduleDays.has(new Date(dy, dm - 1, dd).getDay())) sum += 8
@@ -557,8 +559,9 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
     const hMapYears = new Set(allDays.map(d => parseInt(d.split('-')[0])))
     const hMap: Record<string, string> = {}
     for (const y of hMapYears) Object.assign(hMap, companyHolidayMap(y))
+    const todayLA2 = new Intl.DateTimeFormat('en-CA', { timeZone: LA_TZ }).format(new Date())
     const holidayDays = allDays.filter(date => {
-      if (entryDates.has(date) || !hMap[date]) return false
+      if (date > todayLA2 || entryDates.has(date) || !hMap[date]) return false
       const [dy, dm, dd] = date.split('-').map(Number)
       return scheduleDays.has(new Date(dy, dm - 1, dd).getDay())
     }).length
