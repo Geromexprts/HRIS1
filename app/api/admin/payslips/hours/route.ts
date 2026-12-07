@@ -85,10 +85,11 @@ export async function GET(req: NextRequest) {
     while (current <= end) { years.add(current.getFullYear()); current.setDate(current.getDate() + 1) }
     const hMap: Record<string, string> = {}
     for (const y of years) Object.assign(hMap, companyHolidayMap(y))
+    const todayLA = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date())
     const cur2 = new Date(from + 'T12:00:00')
     while (cur2 <= end) {
       const dateStr = cur2.toISOString().split('T')[0]
-      if (!entryDates.has(dateStr) && hMap[dateStr] && scheduleDays.has(cur2.getDay())) {
+      if (dateStr <= todayLA && !entryDates.has(dateStr) && hMap[dateStr] && scheduleDays.has(cur2.getDay())) {
         hoursWorked += 8
       }
       cur2.setDate(cur2.getDate() + 1)
