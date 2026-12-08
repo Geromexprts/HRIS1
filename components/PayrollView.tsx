@@ -267,6 +267,7 @@ export function PayrollView({
   ptoUnpaidMap = {},
   workingDaysMap = {},
   inProgressMap = {},
+  holidayHoursMap = {},
 }: {
   employees: Employee[]
   hoursMap: HoursMap
@@ -281,6 +282,7 @@ export function PayrollView({
   ptoUnpaidMap?: Record<string, number>
   workingDaysMap?: Record<string, number>
   inProgressMap?: Record<string, number>
+  holidayHoursMap?: Record<string, number>
 }) {
   const [employees, setEmployees] = useState(initialEmployees)
   const [filterLocation, setFilterLocation] = useState('')
@@ -353,7 +355,7 @@ export function PayrollView({
     const headers = [
       'Name', 'Location', 'Schedule', 'Type', 'Monthly Salary', 'Hourly Rate',
       'Working Days', 'Expected Hours',
-      'Days So Far', 'Expected So Far', 'Hours Worked',
+      'Days So Far', 'Expected So Far', 'Hours Worked', 'Holiday Hrs',
       'Approved OT Hrs', 'Paid PTO Days', 'Unpaid TO Hrs', 'Missing Hours',
       'PTO Balance', 'PTO Used',
       'Base Pay', 'Deductions', 'OT Pay',
@@ -391,6 +393,7 @@ export function PayrollView({
         empElapsed,
         empElapsed * 8,
         hours.toFixed(2),
+        (holidayHoursMap[e.id] ?? 0),
         otHrs.toFixed(2),
         paidPto,
         Math.round(unpaidPto * 8),
@@ -673,7 +676,8 @@ export function PayrollView({
                 <th style={{ background: mtdBg, color: 'var(--accent)' }}>Expected So Far</th>
                 <th style={{ background: mtdBg, color: 'var(--accent)' }}>Hours Worked</th>
                 <th style={{ background: todayBg }}>Today</th>
-                <th style={{ borderLeft: '1px solid var(--border)' }}>Approved OT</th>
+                <th style={{ borderLeft: '1px solid var(--border)' }}>Holiday</th>
+                <th>Approved OT</th>
                 <th>Paid PTO</th>
                 <th>Unpaid TO</th>
                 <th>Missing Hrs</th>
@@ -805,8 +809,12 @@ export function PayrollView({
                       <td style={{ fontVariantNumeric: 'tabular-nums', textAlign: 'center', background: todayBg, color: inProgressHours > 0 ? 'var(--accent)' : 'var(--text-muted)' }}>
                         {inProgressHours > 0 ? `${inProgressHours.toFixed(1)}h` : '—'}
                       </td>
+                      {/* Holiday */}
+                      <td style={{ fontVariantNumeric: 'tabular-nums', color: (holidayHoursMap[e.id] ?? 0) > 0 ? '#6366f1' : 'var(--text-muted)', borderLeft: '1px solid var(--border)', textAlign: 'center' }}>
+                        {(holidayHoursMap[e.id] ?? 0) > 0 ? `${holidayHoursMap[e.id]}h` : '—'}
+                      </td>
                       {/* Approved OT */}
-                      <td style={{ fontVariantNumeric: 'tabular-nums', color: approvedOtHours > 0 ? 'var(--accent)' : 'var(--text-muted)', borderLeft: '1px solid var(--border)' }}>
+                      <td style={{ fontVariantNumeric: 'tabular-nums', color: approvedOtHours > 0 ? 'var(--accent)' : 'var(--text-muted)' }}>
                         {approvedOtHours > 0 ? `+${approvedOtHours.toFixed(1)}` : '—'}
                       </td>
                       {/* Paid PTO */}

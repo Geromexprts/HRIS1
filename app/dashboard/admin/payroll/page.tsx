@@ -127,6 +127,7 @@ export default async function PayrollPage() {
     else { for (let d = start; d <= 6; d++) days.add(d); for (let d = 0; d <= end; d++) days.add(d) }
     return days
   }
+  const holidayHoursMap: Record<string, number> = {}
   for (const [date, ] of Object.entries(hMap)) {
     if (date > todayLA || date < periodStart || date > periodEnd) continue
     const [dy, dm, dd] = date.split('-').map(Number)
@@ -137,6 +138,7 @@ export default async function PayrollPage() {
       const scheduleDays = parseScheduleDays(emp.shift_schedule)
       if (scheduleDays.has(dow)) {
         hoursMap[emp.id] = (hoursMap[emp.id] ?? 0) + 8
+        holidayHoursMap[emp.id] = (holidayHoursMap[emp.id] ?? 0) + 8
       }
     }
   }
@@ -271,6 +273,7 @@ export default async function PayrollPage() {
         ptoUnpaidMap={ptoUnpaidByEmp}
         workingDaysMap={workingDaysMap}
         inProgressMap={inProgressMap}
+        holidayHoursMap={holidayHoursMap}
       />
     </div>
   )
