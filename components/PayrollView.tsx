@@ -266,6 +266,7 @@ export function PayrollView({
   ptoPaidMap = {},
   ptoUnpaidMap = {},
   workingDaysMap = {},
+  inProgressMap = {},
 }: {
   employees: Employee[]
   hoursMap: HoursMap
@@ -279,6 +280,7 @@ export function PayrollView({
   ptoPaidMap?: Record<string, number>
   ptoUnpaidMap?: Record<string, number>
   workingDaysMap?: Record<string, number>
+  inProgressMap?: Record<string, number>
 }) {
   const [employees, setEmployees] = useState(initialEmployees)
   const [filterLocation, setFilterLocation] = useState('')
@@ -704,6 +706,7 @@ export function PayrollView({
                   const paidPtoDays = ptoPaidMap[e.id] ?? 0
                   const unpaidPtoDays = ptoUnpaidMap[e.id] ?? 0
                   const workingDays = workingDaysMap[e.id] ?? 0
+                  const inProgressHours = inProgressMap[e.id] ?? 0
                   const expectedHours = workingDays * 8
                   const missingHours = Math.max(0, expectedHours - totalHours - paidPtoDays * 8)
                   const pto = ptoMap[e.id] ?? 0
@@ -798,9 +801,9 @@ export function PayrollView({
                       <td style={{ fontVariantNumeric: 'tabular-nums', color: totalHours > 0 ? 'var(--text-primary)' : 'var(--text-muted)', background: mtdBg }}>
                         {totalHours > 0 ? totalHours.toFixed(1) : '—'}
                       </td>
-                      {/* Today (not counted) */}
-                      <td style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--text-muted)', textAlign: 'center', background: todayBg }}>
-                        —
+                      {/* Today in-progress */}
+                      <td style={{ fontVariantNumeric: 'tabular-nums', textAlign: 'center', background: todayBg, color: inProgressHours > 0 ? 'var(--accent)' : 'var(--text-muted)' }}>
+                        {inProgressHours > 0 ? `${inProgressHours.toFixed(1)}h` : '—'}
                       </td>
                       {/* Approved OT */}
                       <td style={{ fontVariantNumeric: 'tabular-nums', color: approvedOtHours > 0 ? 'var(--accent)' : 'var(--text-muted)', borderLeft: '1px solid var(--border)' }}>

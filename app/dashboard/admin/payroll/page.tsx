@@ -159,6 +159,20 @@ export default async function PayrollPage() {
     approvedOtByEmp[r.employee_id] = (approvedOtByEmp[r.employee_id] ?? 0) + (r.ot_hours ?? 0)
   }
 
+  // In-progress: employees currently clocked in today (clock_in exists, clock_out null)
+  const { data: inProgressEntries } = await supabaseAdmin
+    .from('time_entries')
+    .select('employee_id, clock_in')
+    .eq('date', todayLA)
+    .not('clock_in', 'is', null)
+    .is('clock_out', null)
+  const nowMs = Date.now()
+  const inProgressMap: Record<string, number> = {}
+  for (const e of inProgressEntries ?? []) {
+    const elapsedH = (nowMs - new Date(e.clock_in).getTime()) / 3600000
+    inProgressMap[e.employee_id] = Math.round(elapsedH * 100) / 100
+  }
+
   function businessDaysBetween(start: string, end: string): number {
     const s = new Date(start + 'T12:00:00Z')
     const e = new Date(end + 'T12:00:00Z')
@@ -256,6 +270,7 @@ export default async function PayrollPage() {
         ptoPaidMap={ptoPaidByEmp}
         ptoUnpaidMap={ptoUnpaidByEmp}
         workingDaysMap={workingDaysMap}
+        inProgressMap={inProgressMap}
       />
     </div>
   )
