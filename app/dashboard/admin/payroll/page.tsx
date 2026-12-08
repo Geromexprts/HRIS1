@@ -5,6 +5,7 @@ import { supabaseAdmin } from '@/lib/supabase'
 import { laPeriodBounds } from '@/lib/dates'
 import { PayrollView } from '@/components/PayrollView'
 import { computeAccrualUpdates, type AccrualEvent } from '@/lib/pto'
+import { companyHolidayMap } from '@/lib/holidays'
 
 export default async function PayrollPage() {
   const session = await getServerSession(authOptions)
@@ -101,6 +102,43 @@ export default async function PayrollPage() {
   for (const e of entries ?? []) {
     // cap at 8h/day — OT is tracked separately via ot_requests
     hoursMap[e.employee_id] = (hoursMap[e.employee_id] ?? 0) + Math.min(e.total_hours ?? 0, 8)
+  }
+
+  // Add 8h for each company holiday with no entry that falls on a salaried employee's scheduled work day
+  const todayLA = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date())
+  const periodYears = new Set([parseInt(periodStart.slice(0, 4)), parseInt(periodEnd.slice(0, 4))])
+  const hMap: Record<string, string> = {}
+  for (const y of periodYears) Object.assign(hMap, companyHolidayMap(y))
+  const entryDatesByEmp: Record<string, Set<string>> = {}
+  for (const e of entries ?? []) {
+    if (!entryDatesByEmp[e.employee_id]) entryDatesByEmp[e.employee_id] = new Set()
+    entryDatesByEmp[e.employee_id].add(e.date)
+  }
+  const DAY_ABBR: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 }
+  function parseScheduleDays(schedule: string | null): Set<number> {
+    if (!schedule) return new Set([1, 2, 3, 4, 5])
+    const clean = schedule.toLowerCase().replace(/[^a-z]/g, ' ').trim()
+    const parts = clean.split(/\s+/)
+    const start = DAY_ABBR[parts[0]?.slice(0, 3)]
+    const end = DAY_ABBR[parts[parts.length - 1]?.slice(0, 3)]
+    if (start === undefined || end === undefined) return new Set([1, 2, 3, 4, 5])
+    const days = new Set<number>()
+    if (start <= end) { for (let d = start; d <= end; d++) days.add(d) }
+    else { for (let d = start; d <= 6; d++) days.add(d); for (let d = 0; d <= end; d++) days.add(d) }
+    return days
+  }
+  for (const [date, ] of Object.entries(hMap)) {
+    if (date > todayLA || date < periodStart || date > periodEnd) continue
+    const [dy, dm, dd] = date.split('-').map(Number)
+    const dow = new Date(dy, dm - 1, dd).getDay()
+    for (const emp of employees ?? []) {
+      if (emp.employment_type === 'hourly') continue
+      if (entryDatesByEmp[emp.id]?.has(date)) continue
+      const scheduleDays = parseScheduleDays(emp.shift_schedule)
+      if (scheduleDays.has(dow)) {
+        hoursMap[emp.id] = (hoursMap[emp.id] ?? 0) + 8
+      }
+    }
   }
 
   const leaveMap: Record<string, number> = {}
