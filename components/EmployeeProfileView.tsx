@@ -548,6 +548,16 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
       if (!entryDates.has(date) && tagOverrides.some(o => o.date === date && o.tag === 'holiday_offset')) {
         sum += 8
       }
+      // Approved paid leave days count as 8h for salaried employees
+      if (!entryDates.has(date) && !hMap[date]) {
+        const [dy, dm, dd] = date.split('-').map(Number)
+        const isSchedDay = scheduleDays.has(new Date(dy, dm - 1, dd).getDay())
+        const isPaidLeave = leaveRequests.some(lr =>
+          lr.status === 'approved' && lr.leave_type !== 'unpaid' &&
+          lr.start_date <= date && lr.end_date >= date
+        )
+        if (isSchedDay && isPaidLeave) sum += 8
+      }
     }
     return sum
   })()
@@ -572,7 +582,16 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
     const offsetDays = allDays.filter(date =>
       date <= todayLA2 && !entryDates.has(date) && tagOverrides.some(o => o.date === date && o.tag === 'holiday_offset')
     ).length
-    return worked + holidayDays + offsetDays
+    const paidLeaveDays = allDays.filter(date => {
+      if (date > todayLA2 || entryDates.has(date) || hMap[date]) return false
+      const [dy, dm, dd] = date.split('-').map(Number)
+      if (!scheduleDays.has(new Date(dy, dm - 1, dd).getDay())) return false
+      return leaveRequests.some(lr =>
+        lr.status === 'approved' && lr.leave_type !== 'unpaid' &&
+        lr.start_date <= date && lr.end_date >= date
+      )
+    }).length
+    return worked + holidayDays + offsetDays + paidLeaveDays
   })()
   const dailyRate = emp.monthly_salary ? (emp.monthly_salary / STANDARD_MONTHLY_HOURS) * 8 : null
   const effectiveHourlyRate = emp.hourly_rate ?? (emp.monthly_salary ? emp.monthly_salary / STANDARD_MONTHLY_HOURS : null)
