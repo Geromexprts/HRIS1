@@ -127,6 +127,14 @@ export default async function PayrollPage() {
     else { for (let d = start; d <= 6; d++) days.add(d); for (let d = 0; d <= end; d++) days.add(d) }
     return days
   }
+  // Holiday offset days: admin-tagged days off in lieu of working a holiday — count as 8h paid
+  for (const o of allTagOverrides ?? []) {
+    if (o.tag !== 'holiday_offset') continue
+    if (o.date > todayLA) continue
+    if (entryDatesByEmp[o.employee_id]?.has(o.date)) continue
+    hoursMap[o.employee_id] = (hoursMap[o.employee_id] ?? 0) + 8
+  }
+
   const holidayHoursMap: Record<string, number> = {}
   for (const [date, ] of Object.entries(hMap)) {
     if (date > todayLA || date < periodStart || date > periodEnd) continue

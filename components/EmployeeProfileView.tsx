@@ -91,7 +91,7 @@ function genDays(from: string, to: string): string[] {
   return days
 }
 
-type DayTag = 'worked' | 'off' | 'paid_leave' | 'unpaid_leave' | 'missing' | 'holiday' | 'missing_clock_out' | 'missing_clock_in' | 'undertime'
+type DayTag = 'worked' | 'off' | 'paid_leave' | 'unpaid_leave' | 'missing' | 'holiday' | 'missing_clock_out' | 'missing_clock_in' | 'undertime' | 'holiday_offset'
 type TagOverride = { id: string; date: string; tag: string }
 
 const DAY_ABBR: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 }
@@ -141,12 +141,12 @@ function computeDayTag(
 const TAG_LABEL: Record<DayTag, string> = {
   worked: 'Worked', off: 'Off', paid_leave: 'Paid Leave', unpaid_leave: 'Unpaid Leave', missing: 'Missing',
   holiday: 'Holiday', missing_clock_out: 'Missing Clock Out', missing_clock_in: 'Missing Clock In',
-  undertime: 'Undertime',
+  undertime: 'Undertime', holiday_offset: 'Holiday Offset',
 }
 const TAG_COLOR: Record<DayTag, string> = {
   worked: 'var(--green)', off: 'var(--text-muted)', paid_leave: 'var(--amber)', unpaid_leave: '#f97316', missing: 'var(--red)',
   holiday: '#6366f1', missing_clock_out: '#f97316', missing_clock_in: '#f97316',
-  undertime: '#eab308',
+  undertime: '#eab308', holiday_offset: '#8b5cf6',
 }
 
 function utcToLAInput(iso: string): string {
@@ -544,6 +544,10 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
         const [dy, dm, dd] = date.split('-').map(Number)
         if (scheduleDays.has(new Date(dy, dm - 1, dd).getDay())) sum += 8
       }
+      // Holiday offset: admin-tagged day off in lieu of working a holiday — counts as 8h paid
+      if (!entryDates.has(date) && tagOverrides.some(o => o.date === date && o.tag === 'holiday_offset')) {
+        sum += 8
+      }
     }
     return sum
   })()
@@ -565,7 +569,10 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
       const [dy, dm, dd] = date.split('-').map(Number)
       return scheduleDays.has(new Date(dy, dm - 1, dd).getDay())
     }).length
-    return worked + holidayDays
+    const offsetDays = allDays.filter(date =>
+      date <= todayLA2 && !entryDates.has(date) && tagOverrides.some(o => o.date === date && o.tag === 'holiday_offset')
+    ).length
+    return worked + holidayDays + offsetDays
   })()
   const dailyRate = emp.monthly_salary ? (emp.monthly_salary / STANDARD_MONTHLY_HOURS) * 8 : null
   const effectiveHourlyRate = emp.hourly_rate ?? (emp.monthly_salary ? emp.monthly_salary / STANDARD_MONTHLY_HOURS : null)
@@ -1049,6 +1056,7 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
                       <option value="worked">Worked</option>
                       <option value="missing">Missing</option>
                       <option value="undertime">Undertime</option>
+                      <option value="holiday_offset">Holiday Offset</option>
                       <option value="missing_clock_out">Missing Clock Out</option>
                       <option value="missing_clock_in">Missing Clock In</option>
                       <option value="holiday">Holiday</option>
@@ -1109,7 +1117,7 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
                               style={{ fontSize: 11, border: '1px solid var(--border)', borderRadius: 4, padding: '2px 4px', background: 'var(--surface)', color: 'var(--accent)', cursor: 'pointer' }}
                             >
                               <option value="">change…</option>
-                              {(['worked', 'undertime', 'holiday', 'off', 'paid_leave', 'unpaid_leave', 'missing'] as const).filter(t => t !== tag).map(t => (
+                              {(['worked', 'undertime', 'holiday', 'holiday_offset', 'off', 'paid_leave', 'unpaid_leave', 'missing'] as const).filter(t => t !== tag).map(t => (
                                 <option key={t} value={t}>{TAG_LABEL[t]}</option>
                               ))}
                               {tagOverrides.some(o => o.date === date) && <option value="remove">↩ Remove override</option>}
