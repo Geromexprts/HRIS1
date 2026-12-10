@@ -98,8 +98,18 @@ export default async function PayrollPage() {
     }
   }
 
+  // Build set of holiday_offset dates per employee to exclude their entries from the main sum
+  const holidayOffsetDatesByEmp: Record<string, Set<string>> = {}
+  for (const o of allTagOverrides ?? []) {
+    if (o.tag !== 'holiday_offset') continue
+    if (!holidayOffsetDatesByEmp[o.employee_id]) holidayOffsetDatesByEmp[o.employee_id] = new Set()
+    holidayOffsetDatesByEmp[o.employee_id].add(o.date)
+  }
+
   const hoursMap: Record<string, number> = {}
   for (const e of entries ?? []) {
+    // Skip holiday_offset days — they're counted as flat 8h separately
+    if (holidayOffsetDatesByEmp[e.employee_id]?.has(e.date)) continue
     // cap at 8h/day — OT is tracked separately via ot_requests
     hoursMap[e.employee_id] = (hoursMap[e.employee_id] ?? 0) + Math.min(e.total_hours ?? 0, 8)
   }
@@ -127,11 +137,10 @@ export default async function PayrollPage() {
     else { for (let d = start; d <= 6; d++) days.add(d); for (let d = 0; d <= end; d++) days.add(d) }
     return days
   }
-  // Holiday offset days: admin-tagged days off in lieu of working a holiday — count as 8h paid
+  // Holiday offset days: always 8h regardless of entry (entry already excluded from hoursMap above)
   for (const o of allTagOverrides ?? []) {
     if (o.tag !== 'holiday_offset') continue
     if (o.date > todayLA) continue
-    if (entryDatesByEmp[o.employee_id]?.has(o.date)) continue
     hoursMap[o.employee_id] = (hoursMap[o.employee_id] ?? 0) + 8
   }
 

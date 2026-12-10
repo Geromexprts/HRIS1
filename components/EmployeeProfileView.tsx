@@ -526,7 +526,10 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
     for (const r of otRequests) {
       if (r.status === 'approved') approvedOtByDate[r.date] = (approvedOtByDate[r.date] ?? 0) + r.ot_hours
     }
+    const holidayOffsetDates = new Set(tagOverrides.filter(o => o.tag === 'holiday_offset').map(o => o.date))
     let sum = entries.reduce((s, e) => {
+      // Holiday offset days are always counted as flat 8h separately — skip entry hours for them
+      if (holidayOffsetDates.has(e.date)) return s
       const capped = Math.min(e.total_hours ?? 0, 8)
       return s + capped + (approvedOtByDate[e.date] ?? 0)
     }, 0)
@@ -544,8 +547,8 @@ export function EmployeeProfileView({ emp, managerName, approverName, pto, ptoAc
         const [dy, dm, dd] = date.split('-').map(Number)
         if (scheduleDays.has(new Date(dy, dm - 1, dd).getDay())) sum += 8
       }
-      // Holiday offset: admin-tagged day off in lieu of working a holiday — counts as 8h paid
-      if (!entryDates.has(date) && tagOverrides.some(o => o.date === date && o.tag === 'holiday_offset')) {
+      // Holiday offset: always 8h regardless of entry (entry hours excluded from reduce above)
+      if (tagOverrides.some(o => o.date === date && o.tag === 'holiday_offset')) {
         sum += 8
       }
       // Approved paid leave days count as 8h for salaried employees
