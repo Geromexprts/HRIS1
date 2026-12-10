@@ -3,7 +3,7 @@ import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { supabaseAdmin } from '@/lib/supabase'
 
-const VALID_TAGS = ['off', 'paid_leave', 'unpaid_leave', 'missing']
+const VALID_TAGS = ['off', 'paid_leave', 'unpaid_leave', 'missing', 'holiday_offset']
 
 // GET /api/admin/day-tag-overrides?employee_id=&from=&to=
 export async function GET(req: NextRequest) {
