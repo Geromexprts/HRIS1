@@ -62,12 +62,18 @@ export async function PUT(req: NextRequest) {
       .select('employee_id, intake_booking_incentive, google_review_incentive, performance_incentive, referral_incentive, reimbursements, net_pay')
       .single())
   } else {
+    const { data: empData } = await supabaseAdmin
+      .from('employees')
+      .select('monthly_salary')
+      .eq('id', employee_id)
+      .single()
     ;({ data, error } = await supabaseAdmin
       .from('payroll_deductions')
       .insert({
         employee_id,
         pay_period_start,
         pay_period_end: pay_period_end ?? null,
+        monthly_salary: empData?.monthly_salary ?? 0,
         ...incentiveFields,
         pto_days_used: 0,
         shortfall_days: 0,
