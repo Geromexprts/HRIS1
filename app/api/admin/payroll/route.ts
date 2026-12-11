@@ -67,18 +67,22 @@ export async function PUT(req: NextRequest) {
       .select('monthly_salary')
       .eq('id', employee_id)
       .single()
+    const monthlySalary = empData?.monthly_salary ?? 0
+    const dailyRate = Math.round((monthlySalary / 173.33) * 8 * 10000) / 10000
     ;({ data, error } = await supabaseAdmin
       .from('payroll_deductions')
       .insert({
         employee_id,
         pay_period_start,
-        pay_period_end: pay_period_end ?? null,
-        monthly_salary: empData?.monthly_salary ?? 0,
+        pay_period_end: pay_period_end ?? pay_period_start,
+        monthly_salary: monthlySalary,
+        daily_rate: dailyRate,
+        leave_days: 0,
         ...incentiveFields,
         pto_days_used: 0,
         shortfall_days: 0,
         shortfall_deduction: 0,
-        net_pay: net_pay !== undefined ? Math.round(Number(net_pay) * 100) / 100 : null,
+        net_pay: net_pay !== undefined ? Math.round(Number(net_pay) * 100) / 100 : monthlySalary,
       })
       .select('employee_id, intake_booking_incentive, google_review_incentive, performance_incentive, referral_incentive, reimbursements, net_pay')
       .single())
