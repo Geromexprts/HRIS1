@@ -49,7 +49,12 @@ const COMPANY_HOLIDAY_NAMES = new Set([
 ])
 
 export function companyHolidays(year: number): Holiday[] {
-  return usFederalHolidays(year).filter(h => COMPANY_HOLIDAY_NAMES.has(h.name))
+  const base = usFederalHolidays(year).filter(h => COMPANY_HOLIDAY_NAMES.has(h.name))
+  return [
+    ...base,
+    { date: `${year}-12-24`, name: 'Christmas Eve' },
+    { date: `${year}-12-31`, name: "New Year's Eve" },
+  ].sort((a, b) => a.date.localeCompare(b.date))
 }
 
 export function companyHolidayMap(year: number): Record<string, string> {
