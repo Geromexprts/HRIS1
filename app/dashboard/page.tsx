@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation'
 import { supabaseAdmin } from '@/lib/supabase'
 import { laToday, laPeriodBounds } from '@/lib/dates'
 import { computeAccrualUpdates, type AccrualEvent } from '@/lib/pto'
-import { holidayMap, usFederalHolidays } from '@/lib/holidays'
+import { companyHolidayMap, companyHolidays } from '@/lib/holidays'
 import { leaveTypeLabel } from '@/lib/countries'
 import { ExpandableNameList } from '@/components/ExpandableNameList'
 import Link from 'next/link'
@@ -168,10 +168,10 @@ async function AdminDashboard() {
   const totalNetPay = totalSalary - totalDeductions
 
   // Calendar
-  const holidays = holidayMap(year)
-  const nextYearHolidays = holidayMap(year + 1)
+  const holidays = companyHolidayMap(year)
+  const nextYearHolidays = companyHolidayMap(year + 1)
   const allHolidays = { ...holidays, ...nextYearHolidays }
-  const upcomingHolidays = [...usFederalHolidays(year), ...usFederalHolidays(year + 1)]
+  const upcomingHolidays = [...companyHolidays(year), ...companyHolidays(year + 1)]
     .filter(h => h.date >= today)
     .slice(0, 6)
   const firstWeekday = new Date(year, month - 1, 1).getDay()
@@ -508,7 +508,7 @@ async function AdminDashboard() {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
         {/* Mini calendar */}
         <div className="card">
-          <div className="card-title" style={{ marginBottom: 14 }}>{monthName} {year} — US Holidays</div>
+          <div className="card-title" style={{ marginBottom: 14 }}>Upcoming Company Holidays</div>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead>
               <tr>
@@ -637,10 +637,10 @@ async function EmployeeDashboard(userId: string, email: string, today: string) {
   const clockColor = !todayEntry ? 'badge-amber' : todayEntry.clock_out ? 'badge-gray' : 'badge-green'
 
   // Calendar data
-  const holidays = holidayMap(year)
-  const nextYearHolidays = holidayMap(year + 1)
+  const holidays = companyHolidayMap(year)
+  const nextYearHolidays = companyHolidayMap(year + 1)
   const allHolidays = { ...holidays, ...nextYearHolidays }
-  const upcomingHolidays = [...usFederalHolidays(year), ...usFederalHolidays(year + 1)]
+  const upcomingHolidays = [...companyHolidays(year), ...companyHolidays(year + 1)]
     .filter(h => h.date >= today)
     .slice(0, 5)
 
@@ -789,7 +789,7 @@ async function EmployeeDashboard(userId: string, email: string, today: string) {
         {/* Upcoming holidays + who's out */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div className="card" style={{ flex: '1 1 auto' }}>
-            <div className="card-title" style={{ marginBottom: 10 }}>Upcoming US Holidays</div>
+            <div className="card-title" style={{ marginBottom: 10 }}>Upcoming Company Holidays</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {upcomingHolidays.map(h => (
                 <div key={h.date} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12 }}>
